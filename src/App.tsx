@@ -820,7 +820,7 @@ function WarehouseMovements({ refs, profile, notify }: { refs: Refs; profile: Pr
 function SetupScreen() {
   return (
     <div className="auth-wrap"><div className="card auth-card">
-      <div className="logo">مقاصف الأندلس</div>
+      <div className="logo"><img src="/alandalus-logo.png" alt="الأندلس ALANDALUS" />مقاصف الأندلس</div>
       <h2>إعداد المنصة</h2>
       <p>لم يتم ربط المنصة بقاعدة البيانات بعد. لإكمال الإعداد:</p>
       <ol className="setup-steps">
@@ -857,7 +857,7 @@ function Login({ notify }: { notify: (m: string, e?: boolean) => void }) {
   };
   return (
     <div className="auth-wrap"><div className="card auth-card">
-      <div className="logo">مقاصف الأندلس</div>
+      <div className="logo"><img src="/alandalus-logo.png" alt="الأندلس ALANDALUS" />مقاصف الأندلس</div>
       <h2>{mode === 'login' ? 'تسجيل الدخول' : 'إنشاء حساب'}</h2>
       <form onSubmit={submit} className="auth-form">
         {mode === 'signup' && <label>الاسم الكامل<input value={name} onChange={(e) => setName(e.target.value)} required /></label>}
@@ -951,7 +951,7 @@ export default function App() {
   if (profile.status !== 'active') {
     return (
       <div className="auth-wrap"><div className="card auth-card">
-        <div className="logo">مقاصف الأندلس</div>
+        <div className="logo"><img src="/alandalus-logo.png" alt="الأندلس ALANDALUS" />مقاصف الأندلس</div>
         <h2>{profile.status === 'pending' ? 'الحساب قيد الانتظار' : 'الحساب موقوف'}</h2>
         <p>{profile.status === 'pending'
           ? 'تم إنشاء حسابك بنجاح. بانتظار تفعيل الأدمن وتحديد دورك ونطاق صلاحياتك.'
@@ -965,8 +965,8 @@ export default function App() {
   return (
     <div className="layout">
       <header className="topbar">
-        <div className="brand"><span className="brand-mark">م</span><div>
-          <strong>مقاصف الأندلس</strong><small>منصة إدارة المقاصف</small>
+        <div className="brand"><span className="brand-mark"><img src="/alandalus-logo.png" alt="الأندلس" /></span><div>
+          <strong>مقاصف الأندلس</strong><small>مدارس الأندلس الأهلية، فرع أبها</small>
         </div></div>
         <div className="branch-filter" role="tablist" aria-label="تصفية القسم">
           {['الكل', ...BRANCHES].map((b) => (
