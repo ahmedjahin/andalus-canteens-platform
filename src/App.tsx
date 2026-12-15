@@ -17,20 +17,20 @@ type SectionId =
 interface Section { id: SectionId; label: string; icon: string; roles: Role[] }
 const ALL: Role[] = ['admin', 'general_manager', 'phase_supervisor', 'canteen_supervisor', 'warehouse_manager'];
 const SECTIONS: Section[] = [
-  { id: 'home', label: 'الرئيسية', icon: '⌂', roles: ALL },
+  { id: 'home', label: 'الرئيسية', icon: '⌂', roles: [...ALL, 'accountant'] },
   { id: 'canteens', label: 'المقاصف', icon: '▦', roles: ALL },
   { id: 'phases', label: 'المراحل', icon: '☰', roles: ['admin', 'general_manager', 'phase_supervisor'] },
-  { id: 'reports', label: 'التقارير', icon: '◧', roles: ['admin', 'general_manager', 'phase_supervisor'] },
+  { id: 'reports', label: 'التقارير', icon: '◧', roles: ['admin', 'general_manager', 'phase_supervisor', 'accountant'] },
   { id: 'gm', label: 'لوحة المدير العام', icon: '★', roles: ['admin', 'general_manager'] },
   { id: 'products', label: 'المنتجات', icon: '◉', roles: ALL },
   { id: 'warehouse', label: 'المخزن', icon: '▤', roles: ['admin', 'general_manager', 'warehouse_manager'] },
   { id: 'stock_counts', label: 'الجرد اليومي', icon: '✓', roles: ['admin', 'general_manager', 'phase_supervisor', 'canteen_supervisor'] },
   { id: 'supply', label: 'طلبات البضاعة', icon: '⇪', roles: ALL },
   { id: 'workers', label: 'العمال', icon: '☺', roles: ['admin', 'general_manager', 'phase_supervisor'] },
-  { id: 'revenue', label: 'الإيراد اليومي', icon: '﷼', roles: ['admin', 'general_manager', 'phase_supervisor', 'canteen_supervisor'] },
-  { id: 'expenses', label: 'المصروفات', icon: '−', roles: ['admin', 'general_manager', 'phase_supervisor', 'canteen_supervisor'] },
-  { id: 'waste', label: 'الفاقد', icon: '✕', roles: ['admin', 'general_manager', 'phase_supervisor', 'canteen_supervisor'] },
-  { id: 'salaries', label: 'الرواتب', icon: '◔', roles: ['admin', 'general_manager', 'phase_supervisor'] },
+  { id: 'revenue', label: 'الإيراد اليومي', icon: '﷼', roles: ['admin', 'general_manager', 'phase_supervisor', 'canteen_supervisor', 'accountant'] },
+  { id: 'expenses', label: 'المصروفات', icon: '−', roles: ['admin', 'general_manager', 'phase_supervisor', 'canteen_supervisor', 'accountant'] },
+  { id: 'waste', label: 'الفاقد', icon: '✕', roles: ['admin', 'general_manager', 'phase_supervisor', 'canteen_supervisor', 'accountant'] },
+  { id: 'salaries', label: 'الرواتب', icon: '◔', roles: ['admin', 'general_manager', 'phase_supervisor', 'accountant'] },
   { id: 'external', label: 'طلبات الطلاب الخارجية', icon: '✎', roles: ALL },
   { id: 'activity', label: 'سجل العمليات', icon: '↺', roles: ['admin', 'general_manager'] },
   { id: 'accounts', label: 'الحسابات والصلاحيات', icon: '⚿', roles: ['admin'] },
@@ -135,7 +135,7 @@ const ENTITIES: Partial<Record<SectionId, EntityConfig>> = {
   },
   supply: {
     table: 'supply_requests', title: 'طلبات البضاعة', singular: 'طلب بضاعة',
-    writeRoles: ALL.filter((r) => r !== 'general_manager'),
+    writeRoles: ['admin', 'phase_supervisor', 'canteen_supervisor', 'warehouse_manager'],
     fields: [
       canteenField,
       { key: 'items', label: 'الأصناف المطلوبة', type: 'items', hint: 'سطر لكل صنف: الاسم,الكمية' },
@@ -215,7 +215,7 @@ const ENTITIES: Partial<Record<SectionId, EntityConfig>> = {
   },
   salaries: {
     table: 'salaries', title: 'الرواتب', singular: 'راتب',
-    writeRoles: ['admin', 'phase_supervisor'],
+    writeRoles: ['admin'],
     fields: [
       { key: 'worker_id', label: 'العامل', type: 'ref', ref: 'workers' },
       canteenField,
@@ -233,7 +233,7 @@ const ENTITIES: Partial<Record<SectionId, EntityConfig>> = {
   },
   external: {
     table: 'external_orders', title: 'طلبات الطلاب الخارجية', singular: 'طلب خارجي',
-    writeRoles: ALL.filter((r) => r !== 'general_manager'),
+    writeRoles: ['admin', 'phase_supervisor', 'canteen_supervisor', 'warehouse_manager'],
     fields: [
       { key: 'student_name', label: 'اسم الطالب', required: true },
       { key: 'branch', label: 'القسم', type: 'select', options: BRANCHES },

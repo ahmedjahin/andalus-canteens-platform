@@ -1,4 +1,4 @@
-export type Role = 'admin' | 'general_manager' | 'phase_supervisor' | 'canteen_supervisor' | 'warehouse_manager';
+export type Role = 'admin' | 'general_manager' | 'phase_supervisor' | 'canteen_supervisor' | 'warehouse_manager' | 'accountant';
 
 export const ROLE_LABELS: Record<Role, string> = {
   admin: 'أدمن',
@@ -6,6 +6,7 @@ export const ROLE_LABELS: Record<Role, string> = {
   phase_supervisor: 'مشرف مرحلة',
   canteen_supervisor: 'مشرف مقصف',
   warehouse_manager: 'مسؤول مخزن',
+  accountant: 'محاسب',
 };
 
 export type Branch = 'أهلي' | 'عالمي';
