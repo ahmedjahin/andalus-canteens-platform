@@ -507,3 +507,7 @@ create trigger trg_guard_product_prices before update on public.products
 -- 8) سجل العمليات لا يُكتب يدويًا
 drop policy if exists activity_insert on public.activity_log;
 create policy activity_insert on public.activity_log for insert with check (false);
+
+-- المحاسب يطّلع على كل شيء قراءة فقط بما فيه سجل العمليات
+create or replace function public.is_reader() returns boolean
+language sql stable as $$ select public.app_role() in ('admin','general_manager','accountant'); $$;
