@@ -15,24 +15,24 @@ type SectionId =
   | 'salaries' | 'external' | 'activity' | 'accounts';
 
 interface Section { id: SectionId; label: string; icon: string; roles: Role[] }
-const ALL: Role[] = ['admin', 'general_manager', 'phase_supervisor', 'canteen_supervisor', 'warehouse_manager'];
+const ALL: Role[] = ['admin', 'general_manager', 'phase_supervisor', 'canteen_supervisor', 'warehouse_manager', 'accountant'];
 const SECTIONS: Section[] = [
-  { id: 'home', label: 'الرئيسية', icon: '⌂', roles: [...ALL, 'accountant'] },
+  { id: 'home', label: 'الرئيسية', icon: '⌂', roles: ALL },
   { id: 'canteens', label: 'المقاصف', icon: '▦', roles: ALL },
-  { id: 'phases', label: 'المراحل', icon: '☰', roles: ['admin', 'general_manager', 'phase_supervisor'] },
+  { id: 'phases', label: 'المراحل', icon: '☰', roles: ['admin', 'general_manager', 'phase_supervisor', 'accountant'] },
   { id: 'reports', label: 'التقارير', icon: '◧', roles: ['admin', 'general_manager', 'phase_supervisor', 'accountant'] },
-  { id: 'gm', label: 'لوحة المدير العام', icon: '★', roles: ['admin', 'general_manager'] },
+  { id: 'gm', label: 'لوحة المدير العام', icon: '★', roles: ['admin', 'general_manager', 'accountant'] },
   { id: 'products', label: 'المنتجات', icon: '◉', roles: ALL },
-  { id: 'warehouse', label: 'المخزن', icon: '▤', roles: ['admin', 'general_manager', 'warehouse_manager'] },
-  { id: 'stock_counts', label: 'الجرد اليومي', icon: '✓', roles: ['admin', 'general_manager', 'phase_supervisor', 'canteen_supervisor'] },
+  { id: 'warehouse', label: 'المخزن', icon: '▤', roles: ['admin', 'general_manager', 'warehouse_manager', 'accountant'] },
+  { id: 'stock_counts', label: 'الجرد اليومي', icon: '✓', roles: ['admin', 'general_manager', 'phase_supervisor', 'canteen_supervisor', 'accountant'] },
   { id: 'supply', label: 'طلبات البضاعة', icon: '⇪', roles: ALL },
-  { id: 'workers', label: 'العمال', icon: '☺', roles: ['admin', 'general_manager', 'phase_supervisor'] },
+  { id: 'workers', label: 'العمال', icon: '☺', roles: ['admin', 'general_manager', 'phase_supervisor', 'accountant'] },
   { id: 'revenue', label: 'الإيراد اليومي', icon: '﷼', roles: ['admin', 'general_manager', 'phase_supervisor', 'canteen_supervisor', 'accountant'] },
   { id: 'expenses', label: 'المصروفات', icon: '−', roles: ['admin', 'general_manager', 'phase_supervisor', 'canteen_supervisor', 'accountant'] },
   { id: 'waste', label: 'الفاقد', icon: '✕', roles: ['admin', 'general_manager', 'phase_supervisor', 'canteen_supervisor', 'accountant'] },
   { id: 'salaries', label: 'الرواتب', icon: '◔', roles: ['admin', 'general_manager', 'phase_supervisor', 'accountant'] },
   { id: 'external', label: 'طلبات الطلاب الخارجية', icon: '✎', roles: ALL },
-  { id: 'activity', label: 'سجل العمليات', icon: '↺', roles: ['admin', 'general_manager'] },
+  { id: 'activity', label: 'سجل العمليات', icon: '↺', roles: ['admin', 'general_manager', 'accountant'] },
   { id: 'accounts', label: 'الحسابات والصلاحيات', icon: '⚿', roles: ['admin'] },
 ];
 
