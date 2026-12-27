@@ -36,6 +36,19 @@ const SECTIONS: Section[] = [
   { id: 'accounts', label: 'الحسابات والصلاحيات', icon: '⚿', roles: ['admin'] },
 ];
 
+
+/* تجميع الأقسام السبعة عشر في 6 تبويبات رئيسية (إعادة تصميم 2026-12-27، معتمدة من أحمد)
+   طبقة عرض فقط: لا تغيّر الأقسام ولا مصفوفة الصلاحيات ولا منطق البيانات */
+interface SectionGroup { id: string; label: string; icon: string; sections: SectionId[] }
+const GROUPS: SectionGroup[] = [
+  { id: 'overview', label: 'نظرة عامة', icon: '⌂', sections: ['home', 'gm'] },
+  { id: 'daily', label: 'العمليات اليومية', icon: '◷', sections: ['revenue', 'stock_counts', 'external'] },
+  { id: 'stock', label: 'المخزون والمشتريات', icon: '▤', sections: ['products', 'warehouse', 'supply', 'waste'] },
+  { id: 'finance', label: 'المالية والموارد', icon: '﷼', sections: ['expenses', 'salaries', 'workers'] },
+  { id: 'reports-group', label: 'التقارير', icon: '◧', sections: ['reports', 'activity'] },
+  { id: 'admin-group', label: 'الإدارة', icon: '⚿', sections: ['canteens', 'phases', 'accounts'] },
+];
+
 interface Field {
   key: string; label: string;
   type?: 'text' | 'number' | 'date' | 'select' | 'textarea' | 'checkbox' | 'ref' | 'items' | 'count_items' | 'month';
@@ -961,6 +974,8 @@ export default function App() {
     );
   }
 
+  const visibleGroups = GROUPS.filter((g) => g.sections.some((id) => allowed.some((s) => s.id === id)));
+  const activeGroup = visibleGroups.find((g) => g.sections.includes(section));
   const entityConfig = ENTITIES[section];
   return (
     <div className="layout">
@@ -1001,15 +1016,28 @@ export default function App() {
         </div>
       </header>
 
-      <nav className="side-nav" aria-label="أقسام المنصة">
-        {allowed.map((s) => (
-          <button key={s.id} className={section === s.id ? 'active' : ''} onClick={() => setSection(s.id)}>
-            <span className="nav-icon">{s.icon}</span>{s.label}
+      <nav className="group-tabs" aria-label="أقسام المنصة">
+        {visibleGroups.map((g) => (
+          <button key={g.id} className={activeGroup?.id === g.id ? 'active' : ''}
+            onClick={() => { const first = g.sections.find((id) => allowed.some((s) => s.id === id)); if (first) setSection(first); }}>
+            <span className="nav-icon">{g.icon}</span>{g.label}
           </button>
         ))}
       </nav>
 
       <main className="content">
+        {activeGroup && activeGroup.sections.filter((id) => allowed.some((s) => s.id === id)).length > 1 && (
+          <nav className="sub-tabs" aria-label={activeGroup.label}>
+            {activeGroup.sections
+              .map((id) => allowed.find((s) => s.id === id))
+              .filter((s): s is Section => Boolean(s))
+              .map((s) => (
+                <button key={s.id} className={section === s.id ? 'active' : ''} onClick={() => setSection(s.id)}>
+                  <span className="nav-icon">{s.icon}</span>{s.label}
+                </button>
+              ))}
+          </nav>
+        )}
         {section === 'home' && <Dashboard refs={refs} branch={branch} go={setSection} notify={notify} />}
         {section === 'reports' && <Reports refs={refs} branch={branch} notify={notify} />}
         {section === 'gm' && <Reports refs={refs} branch={branch} notify={notify} gmOnly />}
@@ -1024,9 +1052,10 @@ export default function App() {
       </main>
 
       <nav className="bottom-nav" aria-label="تنقل سريع">
-        {allowed.slice(0, 5).map((s) => (
-          <button key={s.id} className={section === s.id ? 'active' : ''} onClick={() => setSection(s.id)}>
-            <span>{s.icon}</span><small>{s.label}</small>
+        {visibleGroups.map((g) => (
+          <button key={g.id} className={activeGroup?.id === g.id ? 'active' : ''}
+            onClick={() => { const first = g.sections.find((id) => allowed.some((s) => s.id === id)); if (first) setSection(first); }}>
+            <span>{g.icon}</span><small>{g.label}</small>
           </button>
         ))}
       </nav>
