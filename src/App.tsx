@@ -23,15 +23,15 @@ const SECTIONS: Section[] = [
   { id: 'reports', label: 'التقارير', icon: '◧', roles: ['admin', 'general_manager', 'phase_supervisor', 'accountant'] },
   { id: 'gm', label: 'لوحة المدير العام', icon: '★', roles: ['admin', 'general_manager', 'accountant'] },
   { id: 'products', label: 'المنتجات', icon: '◉', roles: ALL },
-  { id: 'warehouse', label: 'المخزن', icon: '▤', roles: ['admin', 'general_manager', 'warehouse_manager', 'accountant'] },
+  { id: 'warehouse', label: 'مخزني', icon: '▤', roles: ['admin', 'general_manager', 'warehouse_manager', 'accountant'] },
   { id: 'stock_counts', label: 'الجرد اليومي', icon: '✓', roles: ['admin', 'general_manager', 'phase_supervisor', 'canteen_supervisor', 'accountant'] },
   { id: 'supply', label: 'طلبات البضاعة', icon: '⇪', roles: ALL },
   { id: 'workers', label: 'العمال', icon: '☺', roles: ['admin', 'general_manager', 'phase_supervisor', 'accountant'] },
-  { id: 'revenue', label: 'الإيراد اليومي', icon: '﷼', roles: ['admin', 'general_manager', 'phase_supervisor', 'canteen_supervisor', 'accountant'] },
+  { id: 'revenue', label: 'الإيراد اليومي', icon: '﷼', roles: ALL },
   { id: 'expenses', label: 'المصروفات', icon: '−', roles: ['admin', 'general_manager', 'phase_supervisor', 'canteen_supervisor', 'accountant'] },
   { id: 'waste', label: 'الفاقد', icon: '✕', roles: ['admin', 'general_manager', 'phase_supervisor', 'canteen_supervisor', 'accountant'] },
   { id: 'salaries', label: 'الرواتب', icon: '◔', roles: ['admin', 'general_manager', 'phase_supervisor', 'accountant'] },
-  { id: 'external', label: 'طلبات الطلاب الخارجية', icon: '✎', roles: ALL },
+  { id: 'external', label: 'طلبات الطلاب الخارجية', icon: '✎', roles: ['admin', 'general_manager', 'phase_supervisor', 'canteen_supervisor', 'accountant'] },
   { id: 'activity', label: 'سجل العمليات', icon: '↺', roles: ['admin', 'general_manager', 'accountant'] },
   { id: 'accounts', label: 'الحسابات والصلاحيات', icon: '⚿', roles: ['admin'] },
 ];
@@ -52,7 +52,7 @@ const GROUPS: SectionGroup[] = [
 interface Field {
   key: string; label: string;
   type?: 'text' | 'number' | 'date' | 'select' | 'textarea' | 'checkbox' | 'ref' | 'items' | 'count_items' | 'month';
-  options?: string[]; ref?: 'phases' | 'canteens' | 'workers'; required?: boolean; hint?: string;
+  options?: string[]; ref?: 'phases' | 'canteens' | 'workers' | 'warehouses'; required?: boolean; hint?: string;
 }
 interface EntityConfig {
   table: string; title: string; singular: string;
@@ -63,6 +63,8 @@ const BRANCHES = ['أهلي', 'عالمي'];
 const canteenField: Field = { key: 'canteen_id', label: 'المقصف', type: 'ref', ref: 'canteens' };
 const phaseField: Field = { key: 'phase_id', label: 'المرحلة', type: 'ref', ref: 'phases' };
 const canteenCol = { key: 'canteen_id', label: 'المقصف', ref: 'canteens' };
+const warehouseField: Field = { key: 'warehouse_id', label: 'المخزن المورِّد', type: 'ref', ref: 'warehouses' };
+const warehouseCol = { key: 'warehouse_id', label: 'المخزن', ref: 'warehouses' };
 
 const ENTITIES: Partial<Record<SectionId, EntityConfig>> = {
   canteens: {
@@ -72,13 +74,14 @@ const ENTITIES: Partial<Record<SectionId, EntityConfig>> = {
       { key: 'name', label: 'اسم المقصف', required: true },
       { key: 'branch', label: 'القسم', type: 'select', options: BRANCHES, required: true },
       phaseField,
+      warehouseField,
       { key: 'location', label: 'الموقع' },
       { key: 'annual_target', label: 'الهدف السنوي (ر.س)', type: 'number' },
       { key: 'status', label: 'الحالة', type: 'select', options: ['نشط', 'مغلق', 'صيانة'] },
     ],
     columns: [
       { key: 'name', label: 'المقصف' }, { key: 'branch', label: 'القسم' },
-      { key: 'phase_id', label: 'المرحلة', ref: 'phases' },
+      { key: 'phase_id', label: 'المرحلة', ref: 'phases' }, warehouseCol,
       { key: 'annual_target', label: 'الهدف السنوي', money: true }, { key: 'status', label: 'الحالة' },
     ],
     statusKey: 'status',
@@ -114,20 +117,22 @@ const ENTITIES: Partial<Record<SectionId, EntityConfig>> = {
     ],
   },
   warehouse: {
-    table: 'warehouse_items', title: 'المخزن المركزي', singular: 'صنف مخزن',
+    table: 'warehouse_items', title: 'مخزني', singular: 'صنف مخزن',
     writeRoles: ['admin', 'warehouse_manager'],
     fields: [
       { key: 'name', label: 'اسم الصنف', required: true },
+      warehouseField,
       { key: 'category', label: 'التصنيف' },
       { key: 'unit', label: 'الوحدة' },
-      { key: 'qty', label: 'الكمية', type: 'number' },
+      { key: 'qty', label: 'الكمية بالمخزن', type: 'number' },
       { key: 'min_qty', label: 'الحد الأدنى', type: 'number' },
       { key: 'cost_price', label: 'سعر التكلفة', type: 'number' },
+      { key: 'sale_price', label: 'سعر البيع للمقصف', type: 'number' },
     ],
     columns: [
-      { key: 'name', label: 'الصنف' }, { key: 'category', label: 'التصنيف' },
+      { key: 'name', label: 'الصنف' }, warehouseCol, { key: 'category', label: 'التصنيف' },
       { key: 'qty', label: 'الكمية' }, { key: 'min_qty', label: 'الحد الأدنى' },
-      { key: 'cost_price', label: 'التكلفة', money: true },
+      { key: 'cost_price', label: 'التكلفة', money: true }, { key: 'sale_price', label: 'سعر البيع', money: true },
     ],
   },
   stock_counts: {
@@ -151,11 +156,11 @@ const ENTITIES: Partial<Record<SectionId, EntityConfig>> = {
     writeRoles: ['admin', 'phase_supervisor', 'canteen_supervisor', 'warehouse_manager'],
     fields: [
       canteenField,
-      { key: 'items', label: 'الأصناف المطلوبة', type: 'items', hint: 'سطر لكل صنف: الاسم,الكمية' },
-      { key: 'status', label: 'الحالة', type: 'select', options: ['قيد المراجعة', 'معتمد', 'تم التسليم', 'مرفوض'] },
+      { key: 'items', label: 'الأصناف المطلوبة من كتالوج المخزن', type: 'items', hint: 'سطر لكل صنف بنفس اسمه في المخزن: الاسم,الكمية' },
+      { key: 'status', label: 'الحالة', type: 'select', options: ['جديد', 'قيد التجهيز', 'مرفوض'] },
       { key: 'notes', label: 'ملاحظات', type: 'textarea' },
     ],
-    columns: [canteenCol, { key: 'created_at', label: 'تاريخ الطلب', date: true }, { key: 'status', label: 'الحالة' }, { key: 'notes', label: 'ملاحظات' }],
+    columns: [canteenCol, warehouseCol, { key: 'items', label: 'الأصناف' }, { key: 'created_at', label: 'تاريخ الطلب', date: true }, { key: 'status', label: 'الحالة' }, { key: 'notes', label: 'ملاحظات' }],
     statusKey: 'status',
   },
   workers: {
@@ -190,6 +195,7 @@ const ENTITIES: Partial<Record<SectionId, EntityConfig>> = {
     columns: [
       canteenCol, { key: 'revenue_date', label: 'التاريخ', date: true },
       { key: 'amount', label: 'المبلغ', money: true }, { key: 'payment_method', label: 'الدفع' }, { key: 'status', label: 'الحالة' },
+      { key: 'received_at', label: 'استلام المخازن', date: true },
     ],
     statusKey: 'status',
   },
@@ -272,7 +278,7 @@ const ENTITIES: Partial<Record<SectionId, EntityConfig>> = {
   },
 };
 
-interface Refs { phases: Row[]; canteens: Row[]; workers: Row[] }
+interface Refs { phases: Row[]; canteens: Row[]; workers: Row[]; warehouses: Row[] }
 const refName = (refs: Refs, ref: string, id: any) => {
   const list = (refs as any)[ref] as Row[] | undefined;
   const row = list?.find((r) => r.id === id);
@@ -290,7 +296,9 @@ function EntityPage({ config, profile, refs, branch, notify }: {
   const [search, setSearch] = useState('');
   const [editing, setEditing] = useState<Row | null>(null);
   const [showForm, setShowForm] = useState(false);
-  const canWrite = config.writeRoles.includes(profile.role);
+  // مسؤول المخازن: لا يدخل إيرادًا (يؤكد الاستلام فقط) ولا ينشئ طلبات لمقاصفه
+  const canWrite = config.writeRoles.includes(profile.role)
+    && !(profile.role === 'warehouse_manager' && ['daily_revenue', 'supply_requests'].includes(config.table));
   const canDelete = profile.role === 'admin' || (profile.role === 'warehouse_manager' && ['products', 'warehouse_items'].includes(config.table));
 
   const load = useCallback(async () => {
@@ -303,6 +311,8 @@ function EntityPage({ config, profile, refs, branch, notify }: {
 
   const branchOf = (r: Row): string | null => {
     if (r.branch) return r.branch;
+    const w = refs.warehouses.find((x) => x.id === r.warehouse_id);
+    if (w?.branch) return w.branch;
     const c = refs.canteens.find((x) => x.id === r.canteen_id);
     return c?.branch ?? null;
   };
@@ -334,7 +344,39 @@ function EntityPage({ config, profile, refs, branch, notify }: {
         if (f.type === 'ref') payload[f.key] = values[f.key] || null;
         if (f.type === 'date' || f.type === 'month') payload[f.key] = values[f.key] || null;
       }
-      if (config.table === 'supply_requests' && !editing) payload.requested_by = profile.id;
+      if (config.table === 'warehouse_items' && profile.role === 'warehouse_manager') {
+        if (!profile.warehouse_id) throw new Error('حسابك غير مربوط بمخزن بعد؛ اطلب من الأدمن ربطه من الحسابات والصلاحيات');
+        payload.warehouse_id = profile.warehouse_id;
+      }
+      if (config.table === 'supply_requests') {
+        const canteen = refs.canteens.find((c) => c.id === payload.canteen_id);
+        if (!canteen?.warehouse_id) throw new Error('هذا المقصف غير مربوط بمخزن مورِّد؛ اطلب من الأدمن ربطه');
+        payload.warehouse_id = canteen.warehouse_id;
+        if (!editing) { payload.requested_by = profile.id; payload.status = 'جديد'; }
+        // أصناف منظمة مربوطة بكتالوج مخزن المقصف
+        const catalog = await fetchAll('warehouse_items');
+        const wanted = (payload.items || []) as { name: string; qty: number }[];
+        if (!wanted.length) throw new Error('أضف صنفًا واحدًا على الأقل');
+        const lines = wanted.map((i) => {
+          const item = catalog.find((w) => w.warehouse_id === canteen.warehouse_id
+            && String(w.name).trim() === String(i.name).trim());
+          if (!item) throw new Error(`الصنف «${i.name}» غير موجود في كتالوج مخزن هذا المقصف؛ اكتبه بنفس اسمه في المخزن`);
+          return { warehouse_item_id: item.id, name: item.name, qty_requested: Number(i.qty || 0) };
+        });
+        let requestId = editing?.id;
+        if (editing) { await updateRow(config.table, editing.id, payload); await supabase!.from('supply_request_items').delete().eq('request_id', editing.id); }
+        else {
+          const { data, error } = await supabase!.from('supply_requests').insert(payload).select('id').single();
+          if (error) throw error;
+          requestId = data.id;
+        }
+        const { error: itemsError } = await supabase!.from('supply_request_items')
+          .insert(lines.map((l) => ({ ...l, request_id: requestId })));
+        if (itemsError) throw itemsError;
+        notify(editing ? 'تم حفظ التعديلات' : 'تم إرسال الطلب لمسؤول المخازن');
+        setShowForm(false); setEditing(null); load();
+        return;
+      }
       if (['daily_revenue', 'expenses', 'waste', 'daily_stock_counts'].includes(config.table) && !editing) payload.created_by = profile.id;
       if (editing) await updateRow(config.table, editing.id, payload);
       else await insertRow(config.table, payload);
@@ -356,6 +398,23 @@ function EntityPage({ config, profile, refs, branch, notify }: {
   };
 
   const statusOptions = config.fields.find((f) => f.key === config.statusKey)?.options || [];
+  const canSetStatus = canWrite && !(config.table === 'daily_revenue' && profile.role === 'canteen_supervisor')
+    && !(config.table === 'supply_requests' && !['admin', 'warehouse_manager'].includes(profile.role));
+  const fulfill = async (r: Row) => {
+    if (!confirm('تنفيذ الطلب وتسليمه؟ سيُخصم من المخزن ويُضاف لمخزون المقصف.')) return;
+    try {
+      const { error } = await supabase!.rpc('fulfill_supply_request', { p_request_id: r.id });
+      if (error) throw error;
+      notify('تم تنفيذ الطلب وتسليمه وتحديث المخزونين'); load();
+    } catch (e: any) { notify(e.message || 'تعذر تنفيذ الطلب', true); }
+  };
+  const confirmReceipt = async (r: Row) => {
+    try {
+      const { error } = await supabase!.rpc('confirm_revenue_receipt', { p_revenue_id: r.id });
+      if (error) throw error;
+      notify('تم تأكيد استلام الإيراد'); load();
+    } catch (e: any) { notify(e.message || 'تعذر تأكيد الاستلام', true); }
+  };
   const lowStock = (r: Row) =>
     (config.table === 'products' && Number(r.stock_qty) <= Number(r.min_stock)) ||
     (config.table === 'warehouse_items' && Number(r.qty) <= Number(r.min_qty));
@@ -381,11 +440,13 @@ function EntityPage({ config, profile, refs, branch, notify }: {
                 <tr key={r.id} className={lowStock(r) ? 'row-warn' : ''}>
                   {config.columns.map((c) => (
                     <td key={c.key}>
-                      {c.key === config.statusKey && canWrite ? (
+                      {c.key === config.statusKey && canSetStatus ? (
                         <select className="status-select" value={r[c.key] || ''} onChange={(e) => setStatus(r, e.target.value)}>
                           {statusOptions.map((o) => <option key={o} value={o}>{o}</option>)}
                         </select>
-                      ) : c.ref ? refName(refs, c.ref, r[c.key])
+                      ) : c.key === 'items' && Array.isArray(r.items)
+                        ? r.items.map((i: any) => `${i.name} × ${fmt(i.qty)}`).join('، ')
+                      : c.ref ? refName(refs, c.ref, r[c.key])
                         : c.money ? money(r[c.key])
                         : c.date ? String(r[c.key] || '—').slice(0, 10)
                         : String(r[c.key] ?? '—')}
@@ -393,6 +454,17 @@ function EntityPage({ config, profile, refs, branch, notify }: {
                     </td>
                   ))}
                   <td className="row-actions">
+                    {config.table === 'supply_requests' && ['admin', 'warehouse_manager'].includes(profile.role)
+                      && !['تم التسليم', 'مرفوض'].includes(r.status) && (
+                      <>
+                        <button className="btn small primary" onClick={() => fulfill(r)}>تنفيذ وتسليم</button>
+                        <button className="btn small danger-ghost" onClick={() => setStatus(r, 'مرفوض')}>رفض</button>
+                      </>
+                    )}
+                    {config.table === 'daily_revenue' && ['admin', 'warehouse_manager'].includes(profile.role)
+                      && !r.received_at && (
+                      <button className="btn small primary" onClick={() => confirmReceipt(r)}>تأكيد الاستلام</button>
+                    )}
                     {canWrite && <button className="btn small ghost" onClick={() => { setEditing(r); setShowForm(true); }}>تعديل</button>}
                     {canDelete && <button className="btn small danger-ghost" onClick={() => remove(r)}>حذف</button>}
                   </td>
@@ -515,7 +587,7 @@ function Dashboard({ refs, branch, go, notify }: { refs: Refs; branch: string; g
   const monthWaste = sum(waste.filter((r) => String(r.waste_date).startsWith(month)), 'total_value');
   const monthSalaries = sum(inBranch(data.salaries).filter((r) => r.month === month), 'net_salary');
   const monthNet = monthRevenue - monthExpenses - monthWaste - monthSalaries;
-  const pendingSupply = inBranch(data.supply).filter((r) => r.status === 'قيد المراجعة').length;
+  const pendingSupply = inBranch(data.supply).filter((r) => ['جديد', 'قيد المراجعة', 'قيد التجهيز'].includes(r.status)).length;
   const target = sum(canteens, 'annual_target');
   const yearRevenue = sum(revenue.filter((r) => String(r.revenue_date).startsWith(today.slice(0, 4))), 'amount');
   const targetPct = target > 0 ? Math.min(100, Math.round((yearRevenue / target) * 100)) : 0;
@@ -537,7 +609,7 @@ function Dashboard({ refs, branch, go, notify }: { refs: Refs; branch: string; g
       <div className="stats-grid">
         <StatCard label="إيراد اليوم" value={money(todayRevenue)} tone="emerald" />
         <StatCard label="صافي ربح الشهر" value={money(monthNet)} sub={`إيراد ${money(monthRevenue)}`} tone={monthNet >= 0 ? 'emerald' : 'danger'} />
-        <StatCard label="طلبات بضاعة قيد المراجعة" value={fmt(pendingSupply)} tone="gold" />
+        <StatCard label="طلبات بضاعة واردة" value={fmt(pendingSupply)} tone="gold" />
         <StatCard label="طلبات الطلاب الخارجية (الشهر)" value={fmt(extMonth.length)} sub={`ربحها ${money(sum(extMonth, 'profit'))}`} />
         <StatCard label="أصناف مخزن منخفضة" value={fmt(lowWarehouse.length)} sub={lowWarehouse.slice(0, 3).map((r) => r.name).join('، ') || 'لا يوجد نقص'} tone={lowWarehouse.length ? 'danger' : ''} />
         <StatCard label="مقاصف سلّمت إيراد اليوم" value={`${submittedToday.size} / ${canteens.length}`} />
@@ -704,10 +776,10 @@ function Accounts({ refs, notify }: { refs: Refs; notify: (m: string, e?: boolea
   return (
     <div>
       <div className="page-head"><h2>الحسابات والصلاحيات</h2></div>
-      <p className="muted">الحسابات الجديدة تظهر بحالة «قيد الانتظار». فعّل الحساب وحدد دوره ونطاقه (مرحلة أو مقصف) ليتمكن من الدخول.</p>
+      <p className="muted">الحسابات الجديدة تظهر بحالة «قيد الانتظار». فعّل الحساب وحدد دوره ونطاقه (مرحلة أو مقصف أو مخزن لمسؤول المخازن) ليتمكن من الدخول.</p>
       {profiles.length === 0 ? <div className="card empty">لا توجد حسابات بعد.</div> : (
         <div className="card table-wrap"><table>
-          <thead><tr><th>المستخدم</th><th>الدور</th><th>القسم</th><th>المرحلة</th><th>المقصف</th><th>الحالة</th><th>آخر دخول</th></tr></thead>
+          <thead><tr><th>المستخدم</th><th>الدور</th><th>القسم</th><th>المرحلة</th><th>المقصف</th><th>المخزن</th><th>الحالة</th><th>آخر دخول</th></tr></thead>
           <tbody>
             {profiles.map((p) => (
               <tr key={p.id}>
@@ -725,6 +797,10 @@ function Accounts({ refs, notify }: { refs: Refs; notify: (m: string, e?: boolea
                 <td><select value={p.canteen_id || ''} onChange={(e) => patch(p.id, { canteen_id: e.target.value || null })}>
                   <option value="">—</option>
                   {refs.canteens.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select></td>
+                <td><select value={p.warehouse_id || ''} onChange={(e) => patch(p.id, { warehouse_id: e.target.value || null })}>
+                  <option value="">—</option>
+                  {refs.warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
                 </select></td>
                 <td><select value={p.status} onChange={(e) => patch(p.id, { status: e.target.value })}>
                   <option value="pending">قيد الانتظار</option>
@@ -778,8 +854,10 @@ function WarehouseMovements({ refs, profile, notify }: { refs: Refs; profile: Pr
     e.preventDefault();
     try {
       const qty = Number(form.qty || 0);
+      const movementItem = items.find((i) => i.id === form.item_id);
       await insertRow('warehouse_movements', {
-        item_id: form.item_id || null, canteen_id: form.canteen_id || null,
+        item_id: form.item_id || null, warehouse_id: movementItem?.warehouse_id || profile.warehouse_id || null,
+        canteen_id: form.canteen_id || null,
         movement_type: form.movement_type, qty, notes: form.notes || null, created_by: profile.id,
       });
       const item = items.find((i) => i.id === form.item_id);
@@ -891,7 +969,7 @@ export default function App() {
   const [authLoading, setAuthLoading] = useState(true);
   const [section, setSection] = useState<SectionId>('home');
   const [branch, setBranch] = useState('الكل');
-  const [refs, setRefs] = useState<Refs>({ phases: [], canteens: [], workers: [] });
+  const [refs, setRefs] = useState<Refs>({ phases: [], canteens: [], workers: [], warehouses: [] });
   const [toast, setToast] = useState<{ msg: string; err?: boolean } | null>(null);
   const [showAlerts, setShowAlerts] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
@@ -922,10 +1000,11 @@ export default function App() {
 
   const loadRefs = useCallback(async () => {
     try {
-      const [phases, canteens, workers] = await Promise.all([
+      const [phases, canteens, workers, warehouses] = await Promise.all([
         fetchAll('phases', 'sort_order'), fetchAll('canteens'), fetchAll('workers').catch(() => []),
+        fetchAll('warehouses').catch(() => []),
       ]);
-      setRefs({ phases, canteens, workers });
+      setRefs({ phases, canteens, workers, warehouses });
     } catch { /* تظهر رسائل الأقسام عند التحميل */ }
   }, []);
   useEffect(() => { if (profile?.status === 'active') loadRefs(); }, [profile, section, loadRefs]);
@@ -941,8 +1020,8 @@ export default function App() {
         products.filter((p) => Number(p.stock_qty) <= Number(p.min_stock))
           .forEach((p) => list.push(`مخزون منخفض: ${p.name} (${fmt(p.stock_qty)})`));
         warehouse.filter((w) => Number(w.qty) <= Number(w.min_qty))
-          .forEach((w) => list.push(`المخزن المركزي منخفض: ${w.name} (${fmt(w.qty)})`));
-        const pending = supply.filter((s) => s.status === 'قيد المراجعة').length;
+          .forEach((w) => list.push(`صنف مخزن منخفض: ${w.name} (${fmt(w.qty)})`));
+        const pending = supply.filter((s) => ['جديد', 'قيد المراجعة', 'قيد التجهيز'].includes(s.status)).length;
         if (pending) list.push(`${fmt(pending)} طلب بضاعة قيد المراجعة`);
       } catch { /* تجاهل */ }
       setAlerts(list);

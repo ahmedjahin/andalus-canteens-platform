@@ -19,6 +19,7 @@ export interface Profile {
   branch: Branch | null;
   phase_id: string | null;
   canteen_id: string | null;
+  warehouse_id?: string | null;
   status: 'active' | 'pending' | 'disabled';
   last_login_at: string | null;
   created_at?: string;
