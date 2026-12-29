@@ -179,3 +179,6 @@ tbody tr:hover { background: #f2f8fd; }
   .content { margin: 0; padding: 0; max-width: none; }
   body { background: #fff; }
 }
+
+.stock-num { font-family: 'Cairo', 'Tajawal', sans-serif; font-size: 1.25rem; font-weight: 800; color: var(--navy); }
+.stock-break { display: block; color: var(--muted); font-size: .8rem; margin-top: 2px; }

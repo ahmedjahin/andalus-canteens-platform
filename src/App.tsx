@@ -121,17 +121,18 @@ const ENTITIES: Partial<Record<SectionId, EntityConfig>> = {
     writeRoles: ['admin', 'warehouse_manager'],
     fields: [
       { key: 'name', label: 'اسم الصنف', required: true },
-      warehouseField,
-      { key: 'category', label: 'التصنيف' },
-      { key: 'unit', label: 'الوحدة' },
-      { key: 'qty', label: 'الكمية بالمخزن', type: 'number' },
-      { key: 'min_qty', label: 'الحد الأدنى', type: 'number' },
-      { key: 'cost_price', label: 'سعر التكلفة', type: 'number' },
-      { key: 'sale_price', label: 'سعر البيع للمقصف', type: 'number' },
+      { key: 'warehouse_id', label: 'المخزن', type: 'ref', ref: 'warehouses' },
+      { key: 'unit', label: 'الوحدة', type: 'select', options: ['حبة', 'كرتونة', 'علبة', 'كيس', 'عبوة', 'لتر', 'كجم'] },
+      { key: 'qty', label: 'الكمية الموجودة في المخزن الآن', type: 'number' },
+      { key: 'cost_price', label: 'سعر التكلفة', type: 'number', hint: 'تكلفة الصنف على المدرسة' },
+      { key: 'sale_price', label: 'سعر البيع', type: 'number', hint: 'السعر اللي هيتباع به في المقصف' },
     ],
     columns: [
-      { key: 'name', label: 'الصنف' }, warehouseCol, { key: 'category', label: 'التصنيف' },
-      { key: 'qty', label: 'الكمية' }, { key: 'min_qty', label: 'الحد الأدنى' },
+      { key: 'name', label: 'الصنف' }, warehouseCol, { key: 'unit', label: 'الوحدة' },
+      { key: 'qty', label: 'الموجود في المخزن الآن' },
+      { key: '__withdrawn', label: 'اتسحب للمقاصف' },
+      { key: '__in_canteens', label: 'الموجود في المقاصف الآن' },
+      { key: '__total_stock', label: 'الإجمالي الموجود الآن' },
       { key: 'cost_price', label: 'التكلفة', money: true }, { key: 'sale_price', label: 'سعر البيع', money: true },
     ],
   },
@@ -296,6 +297,8 @@ function EntityPage({ config, profile, refs, branch, notify }: {
   const [search, setSearch] = useState('');
   const [editing, setEditing] = useState<Row | null>(null);
   const [showForm, setShowForm] = useState(false);
+  // صورة المخزون في «مخزني»: المسحوب للمقاصف + الموجود فيها لكل صنف
+  const [stockInfo, setStockInfo] = useState<Record<string, { withdrawn: number; inCanteens: number; breakdown: string }>>({});
   // مسؤول المخازن: لا يدخل إيرادًا (يؤكد الاستلام فقط) ولا ينشئ طلبات لمقاصفه
   const canWrite = config.writeRoles.includes(profile.role)
     && !(profile.role === 'warehouse_manager' && ['daily_revenue', 'supply_requests'].includes(config.table));
@@ -303,10 +306,30 @@ function EntityPage({ config, profile, refs, branch, notify }: {
 
   const load = useCallback(async () => {
     setLoading(true);
-    try { setRows(await fetchAll(config.table, config.orderBy || 'created_at')); }
-    catch (e: any) { notify(e.message || 'تعذر تحميل البيانات', true); }
+    try {
+      setRows(await fetchAll(config.table, config.orderBy || 'created_at'));
+      if (config.table === 'warehouse_items') {
+        const [movements, products] = await Promise.all([
+          fetchAll('warehouse_movements').catch(() => []),
+          fetchAll('products').catch(() => []),
+        ]);
+        const info: Record<string, { withdrawn: number; inCanteens: number; breakdown: string }> = {};
+        const entry = (id: string) => (info[id] ||= { withdrawn: 0, inCanteens: 0, breakdown: '' });
+        movements.filter((m) => m.movement_type === 'صرف' && m.item_id)
+          .forEach((m) => { entry(m.item_id).withdrawn += Number(m.qty || 0); });
+        const parts: Record<string, string[]> = {};
+        products.filter((pr) => pr.warehouse_item_id)
+          .forEach((pr) => {
+            entry(pr.warehouse_item_id).inCanteens += Number(pr.stock_qty || 0);
+            const cname = refs.canteens.find((c) => c.id === pr.canteen_id)?.name || 'مقصف';
+            (parts[pr.warehouse_item_id] ||= []).push(`${cname}: ${fmt(pr.stock_qty)}`);
+          });
+        Object.entries(parts).forEach(([id, list]) => { entry(id).breakdown = list.join('، '); });
+        setStockInfo(info);
+      }
+    } catch (e: any) { notify(e.message || 'تعذر تحميل البيانات', true); }
     setLoading(false);
-  }, [config.table, config.orderBy, notify]);
+  }, [config.table, config.orderBy, notify, refs.canteens]);
   useEffect(() => { load(); }, [load]);
 
   const branchOf = (r: Row): string | null => {
@@ -417,7 +440,8 @@ function EntityPage({ config, profile, refs, branch, notify }: {
   };
   const lowStock = (r: Row) =>
     (config.table === 'products' && Number(r.stock_qty) <= Number(r.min_stock)) ||
-    (config.table === 'warehouse_items' && Number(r.qty) <= Number(r.min_qty));
+    (config.table === 'warehouse_items' && Number(r.qty) <= 0);
+  const stockOf = (r: Row) => stockInfo[r.id] || { withdrawn: 0, inCanteens: 0, breakdown: '' };
 
   return (
     <div>
@@ -429,6 +453,14 @@ function EntityPage({ config, profile, refs, branch, notify }: {
           {canWrite && <button className="btn primary" onClick={() => { setEditing(null); setShowForm(true); }}>+ إضافة {config.singular}</button>}
         </div>
       </div>
+      {config.table === 'warehouse_items' && !loading && visible.length > 0 && (
+        <div className="stats-grid">
+          <StatCard label="الموجود في المخزن الآن" value={fmt(visible.reduce((a, r) => a + Number(r.qty || 0), 0))} />
+          <StatCard label="اتسحب للمقاصف" value={fmt(visible.reduce((a, r) => a + stockOf(r).withdrawn, 0))} />
+          <StatCard label="الموجود في المقاصف الآن" value={fmt(visible.reduce((a, r) => a + stockOf(r).inCanteens, 0))} />
+          <StatCard label="الإجمالي الموجود الآن (مخزن + مقاصف)" value={fmt(visible.reduce((a, r) => a + Number(r.qty || 0) + stockOf(r).inCanteens, 0))} />
+        </div>
+      )}
       {loading ? <div className="card empty">جارٍ التحميل…</div> : visible.length === 0 ? (
         <div className="card empty">لا توجد بيانات بعد في {config.title}.{canWrite ? ` اضغط «إضافة ${config.singular}» للبدء.` : ''}</div>
       ) : (
@@ -444,13 +476,19 @@ function EntityPage({ config, profile, refs, branch, notify }: {
                         <select className="status-select" value={r[c.key] || ''} onChange={(e) => setStatus(r, e.target.value)}>
                           {statusOptions.map((o) => <option key={o} value={o}>{o}</option>)}
                         </select>
-                      ) : c.key === 'items' && Array.isArray(r.items)
+                      ) : c.key === '__withdrawn' ? <span className="stock-num">{fmt(stockOf(r).withdrawn)}</span>
+                      : c.key === '__in_canteens' ? (
+                        <span><span className="stock-num">{fmt(stockOf(r).inCanteens)}</span>
+                        {stockOf(r).breakdown && <small className="stock-break">{stockOf(r).breakdown}</small>}</span>
+                      ) : c.key === '__total_stock' ? <span className="stock-num">{fmt(Number(r.qty || 0) + stockOf(r).inCanteens)}</span>
+                      : c.key === 'qty' && config.table === 'warehouse_items' ? <span className="stock-num">{fmt(r.qty)}</span>
+                      : c.key === 'items' && Array.isArray(r.items)
                         ? r.items.map((i: any) => `${i.name} × ${fmt(i.qty)}`).join('، ')
                       : c.ref ? refName(refs, c.ref, r[c.key])
                         : c.money ? money(r[c.key])
                         : c.date ? String(r[c.key] || '—').slice(0, 10)
                         : String(r[c.key] ?? '—')}
-                      {lowStock(r) && c.key === 'name' ? <span className="badge danger">منخفض</span> : null}
+                      {config.table === 'warehouse_items' && c.key === 'name' && lowStock(r) ? <span className="badge danger">نفد من المخزن</span> : null}
                     </td>
                   ))}
                   <td className="row-actions">
@@ -475,17 +513,20 @@ function EntityPage({ config, profile, refs, branch, notify }: {
         </div>
       )}
       {showForm && (
-        <EntityForm config={config} refs={refs} initial={editing}
+        <EntityForm config={config} refs={refs} initial={editing} profile={profile}
           onClose={() => { setShowForm(false); setEditing(null); }} onSave={save} />
       )}
     </div>
   );
 }
 
-function EntityForm({ config, refs, initial, onClose, onSave }: {
-  config: EntityConfig; refs: Refs; initial: Row | null;
+function EntityForm({ config, refs, initial, profile, onClose, onSave }: {
+  config: EntityConfig; refs: Refs; initial: Row | null; profile: Profile;
   onClose: () => void; onSave: (v: Record<string, any>) => void;
 }) {
+  // مسؤول المخازن لا يختار المخزن: صنفه يروح مخزنه تلقائيًا
+  const fields = config.fields.filter((f) =>
+    !(config.table === 'warehouse_items' && profile.role === 'warehouse_manager' && f.key === 'warehouse_id'));
   const [values, setValues] = useState<Record<string, any>>(() => {
     const v: Record<string, any> = {};
     for (const f of config.fields) {
@@ -508,11 +549,12 @@ function EntityForm({ config, refs, initial, onClose, onSave }: {
         <h3>{initial ? `تعديل ${config.singular}` : `إضافة ${config.singular}`}</h3>
         <form onSubmit={(e) => { e.preventDefault(); onSave(values); }}>
           <div className="form-grid">
-            {config.fields.map((f) => (
+            {fields.map((f) => (
               <label key={f.key} className={f.type === 'textarea' || f.type === 'items' || f.type === 'count_items' ? 'full' : ''}>
                 <span>{f.label}{f.required ? ' *' : ''}</span>
                 {f.type === 'select' ? (
                   <select value={values[f.key]} onChange={(e) => set(f.key, e.target.value)}>
+                    {values[f.key] && !f.options?.includes(values[f.key]) && <option value={values[f.key]}>{values[f.key]}</option>}
                     {f.options?.map((o) => <option key={o} value={o}>{o}</option>)}
                   </select>
                 ) : f.type === 'ref' ? (
@@ -592,7 +634,7 @@ function Dashboard({ refs, branch, go, notify }: { refs: Refs; branch: string; g
   const yearRevenue = sum(revenue.filter((r) => String(r.revenue_date).startsWith(today.slice(0, 4))), 'amount');
   const targetPct = target > 0 ? Math.min(100, Math.round((yearRevenue / target) * 100)) : 0;
   const submittedToday = new Set(revenue.filter((r) => String(r.revenue_date).slice(0, 10) === today).map((r) => r.canteen_id));
-  const lowWarehouse = data.warehouse.filter((r) => Number(r.qty) <= Number(r.min_qty));
+  const lowWarehouse = data.warehouse.filter((r) => Number(r.qty) <= 0);
   const extMonth = inBranch(data.external).filter((r) => String(r.order_date).startsWith(month));
   const phases = refs.phases.filter((p) => branch === 'الكل' || p.branch === branch);
 
@@ -611,7 +653,7 @@ function Dashboard({ refs, branch, go, notify }: { refs: Refs; branch: string; g
         <StatCard label="صافي ربح الشهر" value={money(monthNet)} sub={`إيراد ${money(monthRevenue)}`} tone={monthNet >= 0 ? 'emerald' : 'danger'} />
         <StatCard label="طلبات بضاعة واردة" value={fmt(pendingSupply)} tone="gold" />
         <StatCard label="طلبات الطلاب الخارجية (الشهر)" value={fmt(extMonth.length)} sub={`ربحها ${money(sum(extMonth, 'profit'))}`} />
-        <StatCard label="أصناف مخزن منخفضة" value={fmt(lowWarehouse.length)} sub={lowWarehouse.slice(0, 3).map((r) => r.name).join('، ') || 'لا يوجد نقص'} tone={lowWarehouse.length ? 'danger' : ''} />
+        <StatCard label="أصناف نفدت من المخزن" value={fmt(lowWarehouse.length)} sub={lowWarehouse.slice(0, 3).map((r) => r.name).join('، ') || 'لا يوجد نفاد'} tone={lowWarehouse.length ? 'danger' : ''} />
         <StatCard label="مقاصف سلّمت إيراد اليوم" value={`${submittedToday.size} / ${canteens.length}`} />
       </div>
 
@@ -1019,8 +1061,8 @@ export default function App() {
         ]);
         products.filter((p) => Number(p.stock_qty) <= Number(p.min_stock))
           .forEach((p) => list.push(`مخزون منخفض: ${p.name} (${fmt(p.stock_qty)})`));
-        warehouse.filter((w) => Number(w.qty) <= Number(w.min_qty))
-          .forEach((w) => list.push(`صنف مخزن منخفض: ${w.name} (${fmt(w.qty)})`));
+        warehouse.filter((w) => Number(w.qty) <= 0)
+          .forEach((w) => list.push(`نفد من المخزن: ${w.name}`));
         const pending = supply.filter((s) => ['جديد', 'قيد المراجعة', 'قيد التجهيز'].includes(s.status)).length;
         if (pending) list.push(`${fmt(pending)} طلب بضاعة قيد المراجعة`);
       } catch { /* تجاهل */ }
